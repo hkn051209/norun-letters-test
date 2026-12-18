@@ -3237,6 +3237,25 @@ body:has(.mg:not(.hidden),#garden-mole-book[open],#games-sheet:not(.hidden)) .to
 .cg-rules-coin i{background:#f1c9de;color:#412c4b}
 #cg-stage .coin-landing-mark{width:29px;height:10px;background:#211333aa;box-shadow:0 0 0 1px #ffdd7988}
 
+/* コイン台と独立した操作パネル。スマホの指で押せる左右の入口。 */
+#mg-coin .arcade-bar{flex:0 0 auto;display:grid;grid-template-columns:1fr .95fr 1fr;gap:7px;padding:4px 9px calc(6px + env(safe-area-inset-bottom));border-top:1px solid #f6deb4aa;background:linear-gradient(#5a416d,#32263f)}
+#mg-coin .arcade-bar button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border:1px solid #e0b574;border-radius:12px;background:linear-gradient(#fff6d5,#e7bd75);color:#38243d;font:inherit;font-weight:900;box-shadow:inset 0 1px #fffae5,inset 0 -3px #a3674a45;white-space:nowrap;touch-action:manipulation}
+#mg-coin .arcade-bar button:active{transform:translateY(2px);background:#ffd98b;box-shadow:inset 0 1px 5px #70475550}
+#mg-coin .arcade-bar button:disabled{opacity:.55}
+#mg-coin .arcade-bar #cg-drop{padding-inline:6px;border-color:#c9b2dc;background:linear-gradient(#efe6f7,#baa1ce);box-shadow:inset 0 1px #fdf3ff,inset 0 -3px #6a4e7b38}
+#mg-coin .arcade-bar svg{width:19px;height:19px;flex:0 0 auto}
+#mg-coin .arcade-phase{display:flex;gap:7px;align-items:center;justify-content:center;padding:3px 8px;color:#fff1da;background:#30243e;flex:0 0 auto;font-size:10px}
+#mg-coin .arcade-phase strong{min-width:62px;white-space:nowrap}
+#mg-coin .arcade-phase .arcade-line{position:relative;width:67px;height:5px;border-radius:6px;background:#e8cc9855}
+#mg-coin .arcade-phase .arcade-line i{position:absolute;left:0;width:100%;height:100%;transform-origin:left;background:#b4e1d1;border-radius:6px}
+#mg-coin[data-stroke=push] .arcade-line i{background:#ffdb8b}
+#cg-queue{min-width:2.8em;color:#fada97}
+#mg-coin #cg-setname{font-size:9px;line-height:1.2;opacity:.85;text-align:right;flex:1}
+#mg-coin .cg-rules-coin{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;font-size:clamp(9px,2.9vw,12px);padding-block:2px}
+#mg-coin .cg-rules-coin span{white-space:nowrap}
+#mg-coin .cg-msg{font-size:clamp(12px,3.6vw,18px);max-width:95%;padding-inline:7px}
+@media(max-width:350px){#mg-coin .arcade-bar{gap:5px;padding-inline:6px}#mg-coin .arcade-bar button{font-size:13px}#mg-coin #cg-setname{font-size:8px}}
+
 /* 守り星：手前で集める3個と、スロットの保留4個を離して表示。 */
 #mg-coin .mg-top{padding:calc(5px + env(safe-area-inset-top)) 11px 5px;gap:7px}
 #mg-coin .mg-quit{min-height:44px}
@@ -4442,10 +4461,12 @@ body:has(.mg:not(.hidden),#garden-mole-book[open],#games-sheet:not(.hidden)) .to
     <img id="cg-joy" class="cg-joy hidden" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-asset="13" alt="" draggable="false">
     <div id="cg-loading" class="cg-loading">じゅんびちゅう…</div>
   </div>
-  <div class="cg-how cg-rules-coin"><span>なぞる：いどう ／ タップ：1枚</span><span><b>↓ 手前：もらえる</b><i id="cg-side-tip">↔ 両わき：もらえない</i></span></div>
-  <div class="cg-bar">
-    <span id="cg-setname" class="cg-setname"></span>
-    <button id="cg-drop" class="primary-btn gold cg-drop">おとす</button>
+  <div class="cg-how cg-rules-coin"><span>なぞって ねらう・タップで 1枚</span><span><b>↓ 手前：もらえる</b><i id="cg-side-tip">↔ 両わき：もらえない</i></span></div>
+  <div class="arcade-phase"><strong id="cg-motion-text">おしてる</strong><span class="arcade-line" aria-hidden="true"><i id="cg-stroke"></i></span><span id="cg-queue" aria-live="polite"></span><span id="cg-setname"></span></div>
+  <div class="arcade-bar" role="group" aria-label="コインの いりぐち">
+    <button type="button" id="cg-left" aria-label="左から 1枚 おとす"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 5h-5v7H5m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"/></svg>ひだり</button>
+    <button type="button" id="cg-drop" class="primary-btn gold cg-drop" aria-label="ねらったところへ 1枚 おとす">おとす</button>
+    <button type="button" id="cg-right" aria-label="右から 1枚 おとす">みぎ<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h5v7h10m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"/></svg></button>
   </div>
 </div>
 
@@ -9529,12 +9550,13 @@ function norunSfx(kind='tap'){
   const a=norunAudioCtx;
   if(!a||a.state!=='running'||document.hidden||norunAudioPref.mute||!norunAudioPref.vol)return;
   const now=a.currentTime;
-  if(kind==='metal' && now-lastMetal<.09)return;
-  if(kind==='metal')lastMetal=now;
+  if((kind==='metal'||kind==='rail') && now-lastMetal<.075)return;
+  if(kind==='metal'||kind==='rail')lastMetal=now;
   const note={
     tap:[[420,315,0,.045,'sine']], hit:[[575,820,0,.08,'sine']],
     miss:[[218,154,0,.087,'triangle']], win:[[523,650,0,.12,'sine'],[784,884,.08,.15,'sine']],
     metal:[[930,740,0,.065,'triangle'],[1423,1189,0,.045,'sine']],
+    rail:[[720,520,0,.038,'triangle'],[1764,1230,.009,.052,'sine']],
     orb:[[625,756,0,.105,'sine'],[947,1047,.062,.129,'sine']],
     guard:[[523,558,0,.12,'triangle'],[659,696,.065,.14,'sine'],[784,841,.13,.16,'sine'],[1046,1175,.21,.28,'sine']],
     collect:[[780,962,0,.095,'sine'],[1110,1260,.055,.11,'sine']],
@@ -18324,7 +18346,7 @@ const CG = {
   pusher: { hw: 2.98, hh: 0.3, hd: 1.3, z0: -3.0, z1: -1.10, period: 4.2 }, // 中心 z が z0〜z1 を 正弦で 往復 → 前の 面は -1.7〜-0.1（手前の 縁まで 押しが 届く。試作と 同じ考え方）
   // 2026-12-05 Codex全体審査【4】：period 3.2→4.2（移動距離は そのまま。中央の 最高速度が 約1.57→約1.20に さがる）。実機で「ゆっくりにしても 押し出せるか」を 比べるための 変更
   wallZ: -3.05,                     // 奥の かべの 前の 面（プッシャーの 上の メダルは ここで おとされる）
-  drop: { y: 1.6, z: -2.2, xMax: 2.4 },
+  drop: { y: 1.54, z: -2.22, xMax: 2.46 },
   checker: { hw: 0.64 },           // 手前の 払い出し口の 中央。メダルの 中心が この はばに 入ると 反応
   slot: { y: 2.45, w: 3.6, h: 1.4 },  // 奥の かべの スロット窓（中心の 高さ・はば・たかさ）
   marquee: { y: 3.85, w: 3.6, h: 1.2 },
@@ -18339,6 +18361,154 @@ const coin = {
 };
 // 台の メダルの 上限（実機＝ミドルレンジAndroid の 重さ対策。COIN_TUNE.medalCap は ほかの 参照用に 残し、台は こちらを 優先する）
 const COIN_MEDAL_CAP = 80;
+// Coin cabinet refresh. CANNON remains in charge of the ordinary contacts;
+// a one-way geometric sweep closes contact penetrations at the solid deck.
+const ARCADE={rear:2.08,base:.12,gate:.18,queue:4,fps:60};
+function arcadeFront(){return coin.pusher.position.z+CG.pusher.hd;}
+function arcadeTop(){return CG.pusher.hh*2;}
+function arcadeExtent(axis){const v=Math.min(1,Math.abs(axis));return CG.h/2*v+CG.r*Math.sqrt(1-v*v);}
+function arcadeRemember(){
+ for(const {body:b} of coin.medals){b.arcX=b.position.x;b.arcY=b.position.y;b.arcZ=b.position.z;}
+ for(const {body:b} of coin.guard?.balls||[]){b.arcX=b.position.x;b.arcY=b.position.y;b.arcZ=b.position.z;}
+}
+function arcadeFence(oldFront){
+ const front=arcadeFront(), top=arcadeTop(), floorPad=.003;
+ function fence(b,ball){
+  const p=b.position,q=b.quaternion,v=b.velocity;
+  const r=COIN_GUARD.radius;
+  const ey=ball?r:arcadeExtent(1-2*(q.x*q.x+q.z*q.z));
+  const ez=ball?r:arcadeExtent(2*(q.y*q.z+q.w*q.x));
+  const ex=ball?r:arcadeExtent(2*(q.x*q.y-q.w*q.z));
+  if(p.z>CG.front+.08)return;
+  // On the rear/closed part of the cabinet there is no hole at the outside
+  // rail. Restore its surface before a dense contact pushes a disc through
+  // both the seam and the side wall on the same fixed step.
+  const closedShelf=p.z<CG.gutterZ-.014&&p.z>CG.back-.3;
+  if(closedShelf && (Math.abs(p.x)<=CG.wallX+.28 || Math.abs(b.arcX)<CG.wallX+.05)){
+   if(Math.abs(p.x)+ex>CG.wallX+.004){
+    p.x=Math.sign(p.x)*(CG.wallX-ex-.003);
+    if(Math.sign(p.x)*v.x>0)v.x*=(-.12);
+    b.aabbNeedsUpdate=true;
+   }
+   if(p.y<ey-.014){p.y=ey+floorPad;if(v.y<0)v.y=0;b.aabbNeedsUpdate=true;}
+  }
+  if(Math.abs(p.x)>CG.wallX+.1)return;
+  const underDeck=p.z<front && p.z-ez<front && p.y-ey<top-floorPad;
+  // Own the front surface only for a coin pushed in from the lower shelf.
+  // A coin entering from above was placed on the upper shelf and stays there.
+  const wasOnTop=b.arcY>top+ey-.082 && b.arcZ<oldFront+.02;
+  const crossedFromFront=b.arcZ>=oldFront-.035 && !wasOnTop;
+  const legacyBuried=p.z<=front && b.arcZ<oldFront-.035;
+  if(p.z-ez<front-floorPad && p.y+ey>-.14 && p.y-ey<top-floorPad){
+   if(underDeck && (wasOnTop||legacyBuried)){
+    p.z=Math.max(CG.wallZ+ez+.007,p.z);
+    p.y=top+ey+floorPad;
+    if(v.y<0)v.y=Math.abs(v.y)*.055;
+   }else if(crossedFromFront || p.z>=front){
+    p.z=front+ez+floorPad;
+    v.z=Math.max(v.z,coin.pusher.velocity.z,0);
+   }
+   b.aabbNeedsUpdate=true;
+  }
+  // Base floor overlaps the push plate; no horizontal re-insertion or payout.
+  const solid=p.z<CG.gutterZ-.014||Math.abs(p.x)<CG.floorW-ex*.48;
+  if(solid && p.z<CG.front-ez*.48 && p.y<ey-.014 && p.y>-.70){
+   p.y=ey+floorPad;if(v.y<0)v.y=0;b.aabbNeedsUpdate=true;
+  }
+  if(p.z<CG.wallZ+ez && p.y<top+ey+.045){
+   p.z=CG.wallZ+ez+.008;
+   if(p.y<top+ey)p.y=top+ey+floorPad;
+   v.z=Math.max(v.z,0);b.aabbNeedsUpdate=true;
+  }
+  // Bound horizontal velocity and spin per fixed step (not per frame).
+  const s=v.length(),w=b.angularVelocity.length();
+  if(!ball&&s>6.4)v.scale(6.4/s,v);
+  if(!ball&&w>24)b.angularVelocity.scale(24/w,b.angularVelocity);
+ }
+ for(const {body:b} of coin.medals)fence(b,false);
+ for(const {body:b} of coin.guard?.balls||[])fence(b,true);
+}
+function arcadeUI(){
+ const g=coin.guard, qa=coin.queue?.length||0;
+ const disabled=!coin.ready||!!g?.sweep;
+ for(const id of ['cg-left','cg-drop','cg-right'])$(id).disabled=disabled;
+ const note=$('cg-queue'), qty=qa?qa+'まい まち':'';
+ if(note.textContent!==qty)note.textContent=qty;
+}
+function arcadePhase(){
+ const P=CG.pusher, a=2*Math.PI*coin.pushT/P.period;
+ const panel=$('mg-coin'), state=Math.abs(Math.cos(a))<.16?'turn':Math.cos(a)>0?'push':'back';
+ if(panel.dataset.stroke!==state){
+  panel.dataset.stroke=state;
+  $('cg-motion-text').textContent=state==='push'?'おしてる':state==='back'?'もどる':'きりかえ';
+ }
+ return (1+Math.sin(a))/2;
+}
+function arcadeRoll(md,lane){
+ const b=md.body, inward=-lane;
+ b.quaternion.setFromEuler(1.25,+lane*.18,lane*.13);
+ b.velocity.set(inward*1.76,-.33,.84);
+ b.angularVelocity.set(1.8,-lane*.55,inward*4.4);
+ b.arcRolling=true;
+}
+function arcadeHear(md){
+ const b=md.body;
+ let last=-10,n=0;
+ b.addEventListener('collide',ev=>{
+  if(coin.settling||!coin.ready||!ev.contact)return;
+  const force=Math.abs(ev.contact.getImpactVelocityAlongNormal()),t=coin.world.time;
+  if((n&&force<.65)||force<.16||n>=4||t-last<.082)return;
+  last=t;n++;
+  gameSound(n===1?'rail':'metal');
+  if(n===1)coinLandingMark(md);
+ });
+}
+function coinDrop(lane=null){
+ if(!coin.ready||coin.guard.sweep||document.hidden)return null;
+ if(lane!=null)coinChuteMove(lane*2.43);
+ if(coin.queue.length>=ARCADE.queue)return null;
+ if(S.wallet.coins<(coin.queue.length+1)*COIN_TUNE.medalCost){coinMsg('コインが たりないよ',1300);return null;}
+ coin.queue.push({x:coin.x,lane:lane||0});arcadeUI();
+ return arcadeDrain(performance.now());
+}
+function arcadeDrain(now){
+ if(!coin.queue.length || coin.guard.sweep || now-coin.lastDropAt<ARCADE.gate*1000)return null;
+ const {x,lane}=coin.queue.shift();
+ if(!walletAdd(-COIN_TUNE.medalCost)){coin.queue.length=0;arcadeUI();return null;}
+ coin.lastDropAt=now;coin.stats.inserted++;
+ const bonus=Math.random()<COIN_TUNE.bonusRate;
+ const md=coinAddMedal(x, lane?1.43:CG.drop.y, lane?-2.69:CG.drop.z, bonus, {tilt:.22});
+ if(lane)arcadeRoll(md,lane);
+ else md.body.velocity.set(0,-.99,.08);
+ arcadeHear(md);gameSound('drop');
+ coinGuardPaid(x);coinCheckpoint();arcadeUI();
+ return md;
+}
+function arcadeInstances(){
+ const T=coin.T;coin.batch={};
+ coin.matrix=new T.Matrix4();coin.point=new T.Vector3();coin.spin=new T.Quaternion();coin.scale=new T.Vector3();
+ for(const k of ['normal','bonus']){
+  const mesh=new T.InstancedMesh(coin.geo,coin.mats[k].list,COIN_MEDAL_CAP);
+  mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  coin.batch[k]=mesh;coin.scene.add(mesh);coin.disposables.push(mesh);
+ }
+}
+function coinSync(){
+ coinGuardVisual();
+ coin.pusherMesh.position.copy(coin.pusher.position);
+ let n=0,j=0;
+ for(const {body:b,bonus} of coin.medals){
+  const p=b.position;
+  let k=1;
+  if(Math.abs(p.x)>CG.floorW-.02&&p.z>CG.gutterZ-.16&&p.y<0)k=Math.max(0,1+p.y/.54);
+  coin.matrix.compose(coin.point.copy(p),coin.spin.copy(b.quaternion),coin.scale.set(k,k,k));
+  if(bonus)coin.batch.bonus.setMatrixAt(j++,coin.matrix);
+  else coin.batch.normal.setMatrixAt(n++,coin.matrix);
+ }
+ coin.batch.normal.count=n;coin.batch.bonus.count=j;
+ coin.batch.normal.instanceMatrix.needsUpdate=coin.batch.bonus.instanceMatrix.needsUpdate=true;
+}
+
 
 // GUARD LOGIC START
 // 守り星はメダルと別の物体。使った1枚につき最大1回だけ進め、賞品・横落ちでは増やさない。
@@ -18377,9 +18547,6 @@ function coinGuardInit(data){
     body.addShape(new C.Box(new C.Vec3(.495,.105,.042)),new C.Vec3(sign*.055,.166,len/2-.04));
     g.sides.push({sign,body});
   }
-  // 閉じた横溝に押された山が、押し台の奥のすき間へ逆流しないよう奥壁の下も支える。
-  g.backstop=new C.Body({mass:0,material:coin.mFloor,shape:new C.Box(new C.Vec3(CG.wallX,.35,.15))});
-  g.backstop.position.set(0,.28,CG.wallZ-.15);
   coinGuardArt(g);
   if(guardOn())coinGuardPlatforms(true);
   if(!guardOn()&&Array.isArray(a.balls)){
@@ -18423,9 +18590,6 @@ function coinGuardPose(){
 }
 function coinGuardPlatforms(enable){
   if(enable)coinGuardPose();
-  const back=coin.guard.backstop;
-  if(enable&&!back.world)coin.world.addBody(back);
-  if(!enable&&back.world)coin.world.removeBody(back);
   for(const side of coin.guard.sides){
     if(enable && !side.body.world)coin.world.addBody(side.body);
     if(!enable && side.body.world)coin.world.removeBody(side.body);
@@ -18452,7 +18616,7 @@ function coinGuardSettle(body,rest){
     body.velocity.x=body.velocity.z=0;body.angularVelocity.set(0,0,0);
   }
 }
-function coinGuardPaid(){
+function coinGuardPaid(aim=coin.x){
   // 入力の直後ではなく、実際に有料メダルを置けた時のみ呼ばれる。
   const g=coin.guard, G=COIN_GUARD;
   if(g.left>0){
@@ -18466,7 +18630,7 @@ function coinGuardPaid(){
     }
     if(g.wait>0)--g.wait;
     else if(g.got+g.balls.length<G.need){
-      const want=coin.x*0.37,z=1.66;
+      const want=aim*0.37,z=1.66;
       let x=want,y=0.78;
       // 次の球が同じ場所に重ならないよう、球の直径ぶん空いた所を選ぶ。
       for(const off of [0,-.38,.38,-.72,.72]){
@@ -18532,8 +18696,10 @@ function coinSimStep(){
       if(s*b.velocity.x>-.92)b.force.x-=s*b.mass*9.5;
     }
   }
-  coinPusherStep(dt);
+  const rearSweepFrom=arcadeFront();
+  arcadeRemember();coinPusherStep(dt);
   coin.world.step(dt);
+  arcadeFence(rearSweepFrom);
   for(const {body:b} of g.balls){
     if(b.parked){
       // Cannonでは衝突の補正が線形係数にかからないため、静止中の横ずれだけ取り消す。
@@ -18573,29 +18739,12 @@ function coinSimStep(){
     }
   }
   if(guardOn()){
-    // 両端に密集したメダルが押し台と床の継ぎ目からすり抜けないための片面拘束。手前の縁は開放。
+    // ガード中の溝だけは閉じる。前の払い出し口は開いたまま。
     for(const {body:b} of coin.medals){
       const p=b.position;
-      // 起動直前から奥壁の裏に潜り、機械の後端から場外に出た1枚だけを投入口へ戻す。
-      // 同じ物体を再使用。枚数、財布、ガード残数、抽選・ボーナスの状態は変えない。
-      if(p.z<CG.back && (p.z<=CG.back-1 || p.y<=-1 || Math.abs(p.x)>=CG.wallX+.6)){
-        const x=Math.max(-CG.drop.xMax,Math.min(CG.drop.xMax,p.x));
-        let y=CG.drop.y;
-        for(const m of coin.medals){
-          const q=m.body.position;
-          if(m.body!==b&&Math.abs(q.x-x)<CG.r*2&&Math.abs(q.z-CG.drop.z)<CG.r*2)y=Math.max(y,q.y+CG.h+.06);
-        }
-        p.set(x,y,CG.drop.z);b.quaternion.set(0,0,0,1);
-        b.velocity.set(0,-1.2,0);b.angularVelocity.set(0,0,0);
-        b.aabbNeedsUpdate=true;g.dirty=true;
-        coinMsg('台の うらから おとしなおし',1200);
-        continue;
-      }
-      if(p.z>=CG.front || p.z<CG.back || Math.abs(p.x)<CG.floorW-0.6)continue;
+      if(p.z>=CG.front || p.z<CG.gutterZ || Math.abs(p.x)<CG.floorW-.6)continue;
       if(p.y<0){p.y=CG.h/2;b.velocity.y=Math.max(0,b.velocity.y);b.aabbNeedsUpdate=true;}
-      if(Math.abs(p.x)>CG.wallX-0.08){
-        p.x=Math.sign(p.x)*(CG.wallX-0.08);b.velocity.x=0;b.aabbNeedsUpdate=true;
-      }
+      if(Math.abs(p.x)>CG.wallX-.08){p.x=Math.sign(p.x)*(CG.wallX-.08);b.velocity.x=0;b.aabbNeedsUpdate=true;}
     }
   }
   coinCollect();
@@ -18745,8 +18894,7 @@ function coinGuardHUD(){
   $('cg-meter-fill').style.transform='scaleX('+(sweep?g.sweep/GUARD_SWEEP:g.left/COIN_GUARD.drops)+')';
   $('cg-side-tip').textContent=on?'↔ 両わき：ガード中':'↔ 両わき：もらえない';
   $('cg-side-tip').classList.toggle('active',on);
-  const drop=$('cg-drop');
-  drop.disabled=sweep;drop.textContent=sweep?'おしてるよ…':'おとす';
+  arcadeUI();
 }
 
 
@@ -18773,7 +18921,7 @@ function coinOpen() {
   coin.on = true; coin.ready = false; coin.failed = ''; const session=coin.session=(coin.session||0)+1;
   coin.lastDropAt=-Infinity;cgPtr=null;
   coin.stats = { inserted: 0, front: 0, side: 0, chucker: 0, spins: 0, wins: 0, removed: 0, paid: 0, present: 0 };
-  coin.pushT = 0;
+  coin.pushT = .75*CG.pusher.period; coin.queue=[];coin.nextSave=0;arcadeUI();
   $('mg-coin').classList.remove('hidden');
   $('cg-loading').textContent = 'じゅんびちゅう…';
   $('cg-loading').classList.remove('hidden');
@@ -18787,7 +18935,7 @@ function coinOpen() {
     if (!ok) { coinFail('コインゲームの じゅんびが まだ できていないよ（lib/coin-libs.js が ない）'); return; }
     try { coinBuild(); } catch (e) { console.warn('coingame', e); coinFail('この ブラウザでは コインゲームが うごかないみたい'); return; }
     $('cg-loading').classList.add('hidden');
-    coin.ready = true;
+    coin.ready = true;arcadeUI();
     coinCheckpoint();
     coin.last = performance.now();
     coin.raf = requestAnimationFrame(coinFrame);
@@ -18801,7 +18949,7 @@ function coinFail(msg) {
 function coinClose() {
   if (!coin.on) return;
   const wasReady=coin.ready;
-  coin.on = false; coin.ready = false;cgPtr=null;
+  coin.on = false; coin.ready = false;cgPtr=null;coin.queue.length=0;arcadeUI();
   cancelAnimationFrame(coin.raf);
   clearTimeout(coin.saveT);
   if(wasReady)coinTableSave(); // 台の 配置を ほぞんしてから しまう（続きから さいかいできる）
@@ -18929,8 +19077,8 @@ function coinFloorTex() {
 function coinBuild() {
   const T = coin.T = window.THREE, C = coin.C = window.CANNON;
   const stage = $('cg-stage');
-  const renderer = coin.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); // 実機の 重さ対策（描画の 解像度 上限）
+  const renderer = coin.renderer = new T.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'default' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.38)); // 実機の 重さ対策（描画の 解像度 上限）
   renderer.setClearColor(0x000000, 0);
   stage.appendChild(renderer.domElement);
   const scene = coin.scene = new T.Scene();
@@ -18948,10 +19096,10 @@ function coinBuild() {
   world.broadphase = new C.SAPBroadphase(world);
   // メダルは ねかせない：ねた 山は 静止摩擦で かたまり、プッシャーの 押しが 手前の 縁まで 伝わらなくなる（「80まい 入れても 1まいも おちない」不具合の 主因。試作 physics.js の 教訓そのまま）
   world.allowSleep = false;
-  world.solver.iterations = 10;
+  world.solver.iterations = 8;
   world.solver.tolerance = 0.001;
-  world.quatNormalizeFast = true;
-  world.quatNormalizeSkip = 2;
+  world.quatNormalizeFast = false;
+  world.quatNormalizeSkip = 0;
   const mMedal = new C.Material('medal'), mFloor = new C.Material('floor'), mPush = new C.Material('pusher');
   world.defaultContactMaterial.friction = 0.3;
   world.defaultContactMaterial.restitution = 0.02;
@@ -18999,7 +19147,24 @@ function coinBuild() {
   tTrim.position.set(0, tTop + 0.01, tZ1 - 0.045); scene.add(tTrim);
   // 奥の かべ（プッシャーの 上を ふさぐ。下の はしは プッシャーの 上の 面の すこし 上）
   const wallBottom = CG.pusher.hh * 2 + 0.03, wallTop = 4.6;
-  fixedBox(0, (wallBottom + wallTop) / 2, CG.wallZ - 0.15, CG.wallX, (wallTop - wallBottom) / 2, 0.15, mat(0x30223f, { roughness: 0.9 }));
+  fixedBox(0, (wallBottom + wallTop) / 2, CG.wallZ - 0.15, CG.wallX, (wallTop - wallBottom) / 2, 0.15, mat(0x322543,{roughness:.8}));
+  fixedBox(0,(wallBottom-.18)/2,CG.wallZ-.12,CG.wallX,(wallBottom+.18)/2,.12,null,false);
+  const brass=mat(0xe8bd78,{metalness:.32,roughness:.37});
+  const plum=mat(0x574063,{roughness:.46});
+  const dark=mat(0x362842,{roughness:.66});
+  const slit=(x,y,z,w,h,dep,m)=>{
+    const piece=new T.Mesh(boxGeo(w,h,dep),m);piece.position.set(x,y,z);scene.add(piece);return piece;
+  };
+  slit(0,.65,CG.wallZ+.008,6.02,.085,.135,brass);
+  slit(0,.752,CG.wallZ+.016,5.98,.14,.115,plum);
+  for(const dir of [-1,1]){
+    const x=2.50*dir;
+    slit(x,1.43,CG.wallZ+.075,.86,.95,.19,brass);
+    slit(x,1.43,CG.wallZ+.181,.72,.79,.1,plum);
+    slit(x,1.47,CG.wallZ+.239,.54,.155,.035,dark);
+    slit(x,1.14,CG.wallZ+.244,.46,.045,.045,brass);
+    slit(dir*2.91,.695,-1.58,.12,.10,2.95,brass);
+  }
   // スロット窓（canvas）と 看板（marquee.png）
   coinSlotBuild(scene);
   const mq = new T.TextureLoader().load(CG_MARQUEE);
@@ -19009,18 +19174,23 @@ function coinBuild() {
   const mqMesh = new T.Mesh(mqGeo, mat(0xffffff, { map: mq, transparent: true, roughness: 1, metalness: 0 }));
   mqMesh.position.set(0, CG.marquee.y, CG.wallZ + 0.02); scene.add(mqMesh);
 
-  // プッシャー（kinematic で 往復）
-  const P = CG.pusher;
-  const pb = coin.pusher = new C.Body({ mass: 0, type: C.Body.KINEMATIC, allowSleep: false, material: mPush, shape: new C.Box(new C.Vec3(P.hw, P.hh, P.hd)) });
-  pb.position.set(0, P.hh, (P.z0 + P.z1) / 2);
-  pb.velocity.set(0, 0, 0); // 駆動は coinPusherStep が 毎フレーム 速度で 寄せる
-  world.addBody(pb);
-  const pm = new T.Group();
-  const pBody = new T.Mesh(boxGeo(P.hw * 2, P.hh * 2, P.hd * 2), mat(0x695078, { roughness: 0.5 }));
-  const pTrim = new T.Mesh(boxGeo(P.hw * 2, 0.078, 0.1), mat(0xffdc8e, { metalness: 0.25, roughness: 0.39 }));
-  pTrim.position.set(0, P.hh - 0.03, P.hd - 0.04);
-  pm.add(pBody, pTrim); scene.add(pm);
-  coin.pusherMesh = pm;
+  // The visible deck and the solid collider share their upper and front faces.
+  // Extend only backward/downward; it stays interlocked with fixed case at all phases.
+  const P=CG.pusher,rear=ARCADE.rear,bottom=ARCADE.base,deep=P.hd+rear/2;
+  const pb=coin.pusher=new C.Body({mass:0,type:C.Body.KINEMATIC,allowSleep:false,material:mPush});
+  pb.addShape(new C.Box(new C.Vec3(P.hw,P.hh+bottom/2,deep)),new C.Vec3(0,-bottom/2,-rear/2));
+  pb.position.set(0,P.hh,P.z0);world.addBody(pb);
+  const pm=new T.Group();
+  const part=(w,h,l,x,y,z,m)=>{
+    const k=new T.Mesh(boxGeo(w,h,l),m);k.position.set(x,y,z);pm.add(k);return k;
+  };
+  part(P.hw*2,P.hh*2,deep*2,0,0,-rear/2,plum);
+  const deck=mat(0x8c709b,{metalness:.14,roughness:.53});
+  part(P.hw*2-.07,.038,deep*2-.09,0,P.hh-.019,-rear/2,deck);
+  part(P.hw*2-.03,.075,.11,0,P.hh-.042,P.hd-.056,brass);
+  part(P.hw*2-.12,.17,.045,0,-.092,P.hd-.026,dark);
+  part(P.hw*2-.14,.034,.05,0,-.182,P.hd-.026,brass);
+  scene.add(pm);coin.pusherMesh=pm;
 
   // 手前中央の 落とし口を 金の 枠と ランプで しるす。判定幅と 見た目は checker.hw を つかう。
   const K = CG.checker, checkerGold = mat(0xf2d28a, { metalness: 0.6, roughness: 0.3 });
@@ -19043,7 +19213,7 @@ function coinBuild() {
   // メダル
   coin.geo = new T.CylinderGeometry(CG.r, CG.r, CG.h, 28); coin.disposables.push(coin.geo);
   coin.mats = coinMedalMats();
-  coinApplySet();
+  coinApplySet();arcadeInstances();
   // 落下口の 狙い表示（半透明の ゴースト＋真下の ガイド線。ゆびで よこに うごく。メダル そのもの でも センサーでも ない）
   const guideMat = mat(0xf6d98a, { transparent: true, opacity: 0.38, depthWrite: false, emissive: 0x3a2c08 });
   coin.chute = new T.Mesh(coin.geo, guideMat); coin.chute.position.set(0, CG.drop.y, CG.drop.z); scene.add(coin.chute);
@@ -19074,6 +19244,16 @@ function coinBuild() {
       pb.position.z = Math.max(P.z0, Math.min(P.z1, savedTable.pushZ));
       pb.aabbNeedsUpdate = true;
     }
+    // Only restore a physically impossible older position in the cabinet.
+    // Normal coins already falling into the front tray or side slots are not touched.
+    for(const {body:b} of coin.medals){
+      const p=b.position;
+      if(p.z<arcadeFront() && p.z>CG.back-1 && p.y<-.145 && Math.abs(p.x)<CG.wallX+.1){
+        p.x=Math.max(-CG.wallX+CG.r+.012,Math.min(CG.wallX-CG.r-.012,p.x));
+        p.z=Math.max(CG.wallZ+CG.r+.012,p.z);p.y=arcadeTop()+CG.r+.014;
+        b.velocity.y=Math.max(0,b.velocity.y);b.aabbNeedsUpdate=true;
+      }
+    }
   } else {
     // かさならない ように 1だん 5×5 の ます目に（2だん目からは 上に つむ）。手前の 列は 縁の ぎりぎりまで 置く（試作と 同じ：山が 縁まで 届いていると 払い出しが すぐ 始まる）
     for (let i = 0; i < COIN_TUNE.startMedals; i++) {
@@ -19082,7 +19262,7 @@ function coinBuild() {
       const z = -1.0 + Math.floor(k / 5) * 0.88 + (Math.random() - 0.5) * 0.04;
       coinAddMedal(x, CG.h / 2 + 0.01 + layer * (CG.h + 0.02), z, false, { spin: false });
     }
-    for (let i = 0; i < 150; i++) { coinPusherStep(1 / 60); world.step(1 / 60); coinCollect(); }
+    // The initial two-layer layout is already on the deck; no blocking warm-up.
   }
   coin.settling = false;
   coinGuardInit(savedTable && savedTable.v===3 ? savedTable.guard:null);
@@ -19113,6 +19293,7 @@ function coinTeardown() {
     coin.renderer.domElement.remove();
   }
   Object.assign(coin, { guard:null, renderer: null, scene: null, camera: null, world: null, pusher: null, pusherMesh: null, medals: [], mats: null, geo: null, chute: null, guide: null, lamp: null, slot: null, slotTex: null, slotCtx: null, presentQ: 0 });
+  coin.batch=null;coin.matrix=coin.point=coin.spin=coin.scale=null;
   $('cg-hold').innerHTML = '';
 }
 function coinResize() {
@@ -19132,7 +19313,7 @@ window.addEventListener('resize', () => { if (coin.ready) coinResize(); });
 // ---------- メダル ----------
 function coinAddMedal(x, y, z, bonus, opts = {}) {
   const T = coin.T, C = coin.C;
-  const body = new C.Body({ mass: 0.16, material: coin.mMedal, linearDamping: 0.22, angularDamping: 0.72, allowSleep: false });
+  const body = new C.Body({ mass: 0.16, material: coin.mMedal, linearDamping: 0.25, angularDamping: 0.47, allowSleep: false });
   body.addShape(coin.medalShape);
   body.position.set(x, y, z);
   if (opts.spin !== false) { // すこし かたむけて おちる（かたむけは 小さめ：大きく 傾けて 落とすと 立て掛けの 山になる）
@@ -19141,9 +19322,7 @@ function coinAddMedal(x, y, z, bonus, opts = {}) {
     body.angularVelocity.set((Math.random() - 0.5) * tilt, 0, (Math.random() - 0.5) * tilt);
   } else body.quaternion.setFromEuler(0, Math.random() * Math.PI, 0);
   coin.world.addBody(body);
-  const mesh = new T.Mesh(coin.geo, coin.mats[bonus ? 'bonus' : 'normal'].list);
-  coin.scene.add(mesh);
-  const md = { body, mesh, bonus: !!bonus, chkDone: false }; // 旧配置の 通過済み フラグも 引きつぐ
+  const md={body,bonus:!!bonus,chkDone:false};
   coin.medals.push(md);
   while (coin.medals.length > COIN_MEDAL_CAP) { coinRemoveMedal(coin.medals[0]); coin.stats.removed++; } // 上限：ふるい 順に けす
   return md;
@@ -19152,27 +19331,11 @@ function coinRemoveMedal(md) {
   const i = coin.medals.indexOf(md);
   if (i >= 0) coin.medals.splice(i, 1);
   coin.world.removeBody(md.body);
-  coin.scene.remove(md.mesh);
 }
 function coinChuteMove(x) {
   coin.x = Math.max(-CG.drop.xMax, Math.min(CG.drop.xMax, x));
   if (coin.chute) { coin.chute.position.x = coin.x; coin.guide.position.x = coin.x; }
 }
-function coinDrop() { // メダル 1まい 投入（手持ち -1）。おとせたら そのメダル
-  if (!coin.ready || coin.guard.sweep>0 || document.hidden) return null;
-  const now = performance.now();
-  if (now - coin.lastDropAt < 140) return null; // れんだの しすぎ よけ
-  if (!walletAdd(-COIN_TUNE.medalCost)) { coinMsg('コインが たりないよ', 1600); return null; }
-  coin.lastDropAt = now;
-  coin.stats.inserted++;
-  const bonus = Math.random() < COIN_TUNE.bonusRate;
-  const md = coinAddMedal(coin.x + (Math.random() - 0.5) * 0.04, CG.drop.y, CG.drop.z, bonus, {tilt:.18});
-  md.body.velocity.set(0, -1.2, 0);
-  md.body.addEventListener('collide',()=>{if(md.heard)return;md.heard=true;gameSound('metal');coinLandingMark(md);});
-  coinGuardPaid();coinCheckpoint();
-  return md;
-}
-
 // ---------- うごかす ----------
 function coinLandingMark(md) {
   if(!coin.camera||!coin.T)return;
@@ -19236,23 +19399,6 @@ function coinMsg(text, ms = 1800) {
   clearTimeout(m._t);
   m._t = setTimeout(() => m.classList.add('hidden'), ms);
 }
-function coinSync() {
-  coinGuardVisual();
-  coin.pusherMesh.position.set(coin.pusher.position.x, coin.pusher.position.y, coin.pusher.position.z);
-  for (const md of coin.medals) {
-    const b = md.body, p = b.position;
-    const sp = b.velocity.length(); // 速度の 上限（暴れ・立て掛けの 防止。試作と 同じ）
-    if (sp > 7) b.velocity.scale(7 / sp, b.velocity);
-    const av = b.angularVelocity.length();
-    if (av > 25) b.angularVelocity.scale(25 / av, b.angularVelocity);
-    md.mesh.position.copy(p);
-    md.mesh.quaternion.copy(b.quaternion);
-    // サイドの 落とし口に おちた メダルは、開口部に 吸いこまれるように 小さくする（見た目だけ・没収の 判定は coinCollect の まま）
-    let k = 1;
-    if (Math.abs(p.x) > CG.floorW - 0.02 && p.z > CG.gutterZ - 0.62 && p.y < 0) k = Math.max(0, 1 + p.y / 0.4);
-    md.mesh.scale.setScalar(k);
-  }
-}
 function coinFrame(t) {
   if (!coin.on || !coin.ready) return;
   coin.raf = requestAnimationFrame(coinFrame);
@@ -19264,9 +19410,10 @@ function coinFrame(t) {
   while(coin.accum>=1){
     coin.accum-=1;coinSimStep();
   }
-  coinPresentTick(t);
+  arcadeDrain(t);coinPresentTick(t);
   coinSlotTick(t);
-  if(coin.guard.dirty)coinCheckpoint();
+  if(coin.guard.dirty&&t>=coin.nextSave){coin.nextSave=t+140;coinCheckpoint();}
+  $('cg-stroke').style.transform='scaleX('+arcadePhase()+')';
   if (coin.lamp) coin.lampMat.emissive.setHex(t < coin.lampUntil ? 0xffc428 : 0x401828);
   coinSync();
   coin.renderer.render(coin.scene, coin.camera);
@@ -19465,6 +19612,8 @@ cgField.addEventListener('pointerup', (e) => {
 });
 for(const ev of ['pointercancel','lostpointercapture'])cgField.addEventListener(ev,e=>{if(cgPtr && cgPtr.id===e.pointerId)cgPtr=null;});
 $('cg-drop').addEventListener('click', () => coinDrop());
+$('cg-left').addEventListener('click',()=>coinDrop(-1));
+$('cg-right').addEventListener('click',()=>coinDrop(1));
 $('cg-quit').addEventListener('click', coinClose);
 $('cg-set').addEventListener('click', () => { // 柄セットの きりかえ（セーブする）
   const ids = Object.keys(COIN_SETS);
@@ -19478,7 +19627,8 @@ window.addEventListener('keydown', (e) => {
   if (!coin.ready) return;
   if (e.key === 'ArrowLeft') coinChuteMove(coin.x - 0.25);
   else if (e.key === 'ArrowRight') coinChuteMove(coin.x + 0.25);
-  else if ((e.key === ' ' || e.key === 'Enter') && !['cg-set','cg-quit'].includes(e.target.id)) { e.preventDefault();if(!e.repeat) coinDrop(); }
+  else if((e.key==='q'||e.key==='e')&&!e.repeat){e.preventDefault();coinDrop(e.key==='q'?-1:1);}
+  else if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest?.('button,input,select,textarea')) { e.preventDefault();if(!e.repeat) coinDrop(); }
 });
 document.addEventListener('visibilitychange', () => { // うらに まわったら 時間を とばさない
   if (document.hidden) {
