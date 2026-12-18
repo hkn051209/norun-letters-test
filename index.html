@@ -18320,7 +18320,7 @@ three/build/three.module.js:
    - 手前中央の 払い出し口に おちると チェッカーが 光って スロットが まわる。手前の 左右は 払い出しだけ、よこの みぞは 没収。
      3つ そろうと 上から メダルを おとす（COIN_TUNE.slotPay）。のるん そろいは コインプレゼント（大量放出＋N-coin-joy）
    - 手前の 縁の 下には 払い出しトレイ（受け皿）が あって、おちた メダルは そこに たまって 見える（見た目だけ・回収の 判定は かわらない）
-   - 台の メダルは COIN_MEDAL_CAP（80）まで（実機の 重さ対策で COIN_TUNE.medalCap より 小さく。こえたら ふるい 順に けす）
+   - 台の メダルは COIN_MEDAL_CAP（80）まで（実機の 重さ対策で COIN_TUNE.medalCap より 小さく。満杯時は投入も配当も待つ）
    - メダルの 衝突形状は 見た目と 同じ 半径の 八角柱。
    - 物理は この 画面を ひらいている 間だけ。とじたら とめるが、台の メダルの 配置（位置・枚数・当たりか）は 別枠（localStorage の ':cointable'）に ほぞんし、ひらき直すと 続きの 配置から さいかいする
    - 2026-12-05 Codex全体審査【1】：':cointable' は 形式 v2（ゲート通過済み・スロット保留・回転中の 抽選結果・未放出の 配当も ほぞん。旧形式 v1＝配列も 読める）。非表示に なった 時点でも 即時ほぞんする
@@ -18428,11 +18428,12 @@ function arcadeFence(oldFront){
  for(const {body:b} of coin.medals)fence(b,false);
  for(const {body:b} of coin.guard?.balls||[])fence(b,true);
 }
+function coinFull(){return coin.medals.length>=COIN_MEDAL_CAP;}
 function arcadeUI(){
  const g=coin.guard, qa=coin.queue?.length||0;
- const disabled=!coin.ready||!!g?.sweep;
+ const disabled=!coin.ready||!!g?.sweep||coinFull();
  for(const id of ['cg-left','cg-drop','cg-right'])$(id).disabled=disabled;
- const note=$('cg-queue'), qty=qa?qa+'まい まち':'';
+ const note=$('cg-queue'), qty=coinFull()?'いっぱい・まってね':qa?qa+'まい まち':'';
  if(note.textContent!==qty)note.textContent=qty;
 }
 function arcadePhase(){
@@ -18465,6 +18466,7 @@ function arcadeHear(md){
 }
 function coinDrop(lane=null){
  if(!coin.ready||coin.guard.sweep||document.hidden)return null;
+ if(coinFull())return null;
  if(lane!=null)coinChuteMove(lane*2.43);
  if(coin.queue.length>=ARCADE.queue)return null;
  if(S.wallet.coins<(coin.queue.length+1)*COIN_TUNE.medalCost){coinMsg('コインが たりないよ',1300);return null;}
@@ -18472,7 +18474,7 @@ function coinDrop(lane=null){
  return arcadeDrain(performance.now());
 }
 function arcadeDrain(now){
- if(!coin.queue.length || coin.guard.sweep || now-coin.lastDropAt<ARCADE.gate*1000)return null;
+ if(coinFull() || !coin.queue.length || coin.guard.sweep || now-coin.lastDropAt<ARCADE.gate*1000)return null;
  const {x,lane}=coin.queue.shift();
  if(!walletAdd(-COIN_TUNE.medalCost)){coin.queue.length=0;arcadeUI();return null;}
  coin.lastDropAt=now;coin.stats.inserted++;
@@ -18698,6 +18700,16 @@ function coinSimStep(){
   }
   const rearSweepFrom=arcadeFront();
   arcadeRemember();coinPusherStep(dt);
+  // 盤面が混んだ時、前進の力を下段に伝える。満杯のまま次の投入を待つ循環を防ぐ。
+  const push=coin.pusher.velocity.z*Math.min(.47,Math.max(0,(coin.medals.length-46)*.012));
+  if(push>0 && (coin.feedTime>0 || coinFull())){
+    for(const {body:b} of coin.medals){
+      const p=b.position;
+      if(p.y>0 && p.y<arcadeTop() && p.z>arcadeFront() && p.z<CG.front)
+        b.velocity.z=Math.max(b.velocity.z,push);
+    }
+  }
+  coin.feedTime=Math.max(0,coin.feedTime-dt);
   coin.world.step(dt);
   arcadeFence(rearSweepFrom);
   for(const {body:b} of g.balls){
@@ -18975,7 +18987,7 @@ function coinTableSave() {
     const r = (v) => Math.round(v * 1000) / 1000;
     const s = coin.slot;
     const data = {
-      v: COIN_TABLE_VER,guard:coinGuardSave(),chuteX:coin.x,
+      v: COIN_TABLE_VER,guard:coinGuardSave(),chuteX:coin.x,feedTime:coin.feedTime,
       pushT: coin.pushT % CG.pusher.period, pushZ: coin.pusher.position.z,
       medals: coin.medals.map((md) => { const p = md.body.position, q = md.body.quaternion;
         return [r(p.x), r(p.y), r(p.z), r(q.x), r(q.y), r(q.z), r(q.w), md.bonus ? 1 : 0, md.chkDone ? 1 : 0,...md.body.velocity.toArray().map(r),...md.body.angularVelocity.toArray().map(r)]; }),
@@ -19226,10 +19238,11 @@ function coinBuild() {
   coin.medals = [];
   coin.settling = true;
   const savedTable = coinTableLoad();
+  coin.feedTime= Math.min(CG.pusher.period, Math.max(0,Number(savedTable?.feedTime)||0));
   if (savedTable) {
     for (const a of savedTable.medals) {
       if (!Array.isArray(a) || a.length < 8 || !a.slice(0,7).every(Number.isFinite)) continue;
-      const md = coinAddMedal(a[0], a[1], a[2], !!a[7], { spin: false });
+      const md = coinAddMedal(a[0], a[1], a[2], !!a[7], { spin: false, restore:true });
       md.body.quaternion.set(a[3], a[4], a[5], a[6]);
       md.body.velocity.set(0, 0, 0);
       md.body.angularVelocity.set(0, 0, 0);
@@ -19277,7 +19290,7 @@ function coinBuild() {
       if (savedTable.busy && Array.isArray(savedTable.result) && savedTable.result.length === 3 && savedTable.result.every((k) => SLOT_SYMS.includes(k))) {
         coinSlotSpin(savedTable.result.slice()); // 抽選済みの 結果のまま 回し直す
       }
-      if (!s.busy && s.hold > 0) coinSlotSpin();
+      if (!s.busy && s.hold > 0) coin.spinAt = performance.now() + 300;
       coinHoldRender();
     }
   }
@@ -19312,6 +19325,7 @@ window.addEventListener('resize', () => { if (coin.ready) coinResize(); });
 
 // ---------- メダル ----------
 function coinAddMedal(x, y, z, bonus, opts = {}) {
+  if (!opts.restore && coinFull()) return null;
   const T = coin.T, C = coin.C;
   const body = new C.Body({ mass: 0.16, material: coin.mMedal, linearDamping: 0.25, angularDamping: 0.47, allowSleep: false });
   body.addShape(coin.medalShape);
@@ -19324,13 +19338,15 @@ function coinAddMedal(x, y, z, bonus, opts = {}) {
   coin.world.addBody(body);
   const md={body,bonus:!!bonus,chkDone:false};
   coin.medals.push(md);
-  while (coin.medals.length > COIN_MEDAL_CAP) { coinRemoveMedal(coin.medals[0]); coin.stats.removed++; } // 上限：ふるい 順に けす
+  if(!coin.settling)coin.feedTime=CG.pusher.period;
+  if (coinFull() && !coin.settling) arcadeUI();
   return md;
 }
 function coinRemoveMedal(md) {
   const i = coin.medals.indexOf(md);
   if (i >= 0) coin.medals.splice(i, 1);
   coin.world.removeBody(md.body);
+  if(coin.medals.length===COIN_MEDAL_CAP-1 && !coin.settling) arcadeUI();
 }
 function coinChuteMove(x) {
   coin.x = Math.max(-CG.drop.xMax, Math.min(CG.drop.xMax, x));
@@ -19385,6 +19401,24 @@ function coinPayFront(md) {
 }
 function coinPop(text, x, cls) { // 手前の 縁の 下に「+1」など
   const box = $('cg-pops');
+  // 同じ側の連続落下は1つの表示に集約。払い出しは列別に金額を合算する。
+  if (cls==='lost' || text.startsWith('+')) {
+    const lost=cls==='lost';
+    const lane=lost ? Math.sign(x) : Math.abs(x)<CG.checker.hw ? 0 : Math.sign(x);
+    const key=(lost?'lost':'paid')+lane;
+    const old=box.querySelector('[data-lane="'+key+'"]');
+    const total=Number(old?.dataset.total||0)+(lost?1:Number(text.slice(1)));
+    const label=lost?'よこへ'+(total>1?' ×'+total:''):'+'+total;
+    const kind=lost?'lost':cls==='bonus'||old?.classList.contains('bonus')?'bonus':'paid';
+    old?.remove();
+    const pop=el('span','cg-pop '+kind,label);
+    pop.dataset.lane=key;pop.dataset.total=total;
+    pop.style.left=(50+lane*(lost?35:23))+'%';
+    pop.style.bottom=lost?'35px':'0';
+    box.appendChild(pop);
+    setTimeout(()=>pop.remove(),1100);
+    return;
+  }
   if (box.childElementCount > 14) box.firstElementChild.remove();
   const p = el('span', 'cg-pop' + (cls ? ' ' + cls : ''), text);
   p.style.left = (50 + (x / (CG.wallX + 0.3)) * 42) + '%';
@@ -19539,7 +19573,7 @@ function coinSlotWin(sym, now) {
   coin.presentQ += n;
 }
 function coinPresentTick(now) { // 配当の メダルを すこしずつ 上から おとす
-  if (coin.presentQ <= 0 || now - coin.presentAt < 70) return;
+  if (coinFull() || coin.presentQ <= 0 || now - coin.presentAt < 70) return;
   coin.presentAt = now;
   coin.presentQ--;
   coin.stats.present++;coinSaveSoon();
